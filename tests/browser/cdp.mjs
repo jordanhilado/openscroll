@@ -106,12 +106,18 @@ export async function launch({ width = 1440, height = 900, scale = 1 } = {}) {
     },
     screenshot: async () => Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'),
     async close() {
-      ws.close();
-      await new Promise((r) => {
-        child.removeAllListeners('exit').on('exit', r);
-        child.kill();
-      });
-      rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      const gone = new Promise((r) => child.removeAllListeners('exit').on('exit', r));
+      send('Browser.close').catch(() => {});
+      const timer = setTimeout(() => child.kill('SIGKILL'), 5000);
+      await gone;
+      clearTimeout(timer);
+      // Chrome's helpers can outlive it for a moment and still write here.
+      // A leftover temporary folder is no reason to fail.
+      try {
+        rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      } catch (e) {
+        console.warn(`Couldn't delete ${profile}: ${e.code}`);
+      }
     },
   };
   return page;
