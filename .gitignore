@@ -1,0 +1,29 @@
+/target
+**/*.rs.bk
+.DS_Store
+Thumbs.db
+
+# User data created by OpenScroll. None of this belongs in the repo.
+.openscroll-cache/
+OpenScroll Exports/
+OpenScroll Templates/
+OpenScroll Fonts/
+Imported/
+*.openscroll.json
+
+# JSON is ignored by default so a stray project file can't be committed.
+*.json
+!/config/*.json
+!/web/**/*.json
+!/.github/**/*.json
+
+# Personal media. Test media is generated, never committed.
+*.mov
+*.mp4
+*.m4v
+*.heic
+*.jpg
+*.jpeg
+*.png
+*.webp
+!/docs/images/*

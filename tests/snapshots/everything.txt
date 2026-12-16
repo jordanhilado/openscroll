@@ -1,0 +1,28 @@
+duration: 6.0000
+
+-i s0.png -ss 0.0000 -t 12.0000 -protocol_whitelist file,pipe,data -i /media/run.mov -i mask1.png -ss 0.5000 -t 2.0000 -protocol_whitelist file,pipe,data -i /media/run.mov -i fx2.png -i mask1.png
+
+color=c=black:s=1080x1350:r=30:d=6.0000,format=gbrp[base0];
+[0:v]format=gbrap[top0];
+[base0][top0]overlay=0:0:format=gbrp[base1];
+[1:v:0]setpts=(PTS-STARTPTS)/2.0000,fps=30,crop=1080:1360:0:280,scale=1080:1360:flags=bicubic+accurate_rnd+full_chroma_int:in_color_matrix=bt709,setsar=1,format=gbrp,trim=end_frame=180,setpts=PTS-STARTPTS[v1_0];
+[v1_0]null,tpad=stop_mode=clone:stop_duration=6.0000,trim=duration=6.0000[clip1];
+color=c=black:s=1080x1350:r=30:d=6.0000,format=gbrp[bg1];
+[bg1][clip1]overlay=0:-5:format=gbrp[placed1];
+[2:v]format=rgba,alphaextract[mask1];
+[placed1][mask1]alphamerge,format=gbrap[top1];
+[base1][top1]overlay=0:0:format=gbrp[base2];
+[3:v:0]setpts=(PTS-STARTPTS)/0.4000,fps=30,scale=540:960:flags=bicubic+accurate_rnd+full_chroma_int:in_color_matrix=bt709,setsar=1,format=gbrp,hflip,rotate=a=0.209440:ow=728:oh=1052:c=black,trim=end_frame=150,setpts=PTS-STARTPTS[v2_0];
+[v2_0]loop=loop=1:size=150:start=0,setpts=N/(30*TB),lut3d=file=lut2.cube:interp=trilinear,tpad=stop_mode=clone:stop_duration=6.0000,trim=duration=6.0000[clip2];
+color=c=black:s=1080x1350:r=30:d=6.0000,format=gbrp[bg2];
+[bg2][clip2]overlay=736:-225:format=gbrp[placed2];
+[4:v]format=gbrap[fx2];
+[placed2][fx2]overlay=0:0:format=gbrp[fxed2];
+[5:v]format=rgba,alphaextract[mask2];
+[3:1]asetpts=PTS-STARTPTS,atempo=0.5,atempo=0.8000,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.500,apad=whole_dur=5.0000,atrim=duration=5.0000,aloop=loop=1:size=240000:start=0,apad=whole_dur=6.0000[a2];
+[fxed2][mask2]alphamerge,format=gbrap[top2];
+[base2][top2]overlay=0:0:format=gbrp[base3];
+[base3]scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_inp,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709[vout];
+[a2]amix=inputs=1:normalize=0:duration=longest,alimiter=limit=0.97:level=0,atrim=duration=6.0000[aout]
+
+-map [vout] -map [aout] -c:a aac -ac 2 -b:a 128k -ar 48000

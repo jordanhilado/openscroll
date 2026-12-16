@@ -1,0 +1,21 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? Screenshots help.
+    validations: { required: true }
+  - type: input
+    attributes:
+      label: Version and system
+      placeholder: OpenScroll 0.1.0, macOS 15, Chrome 143
+    validations: { required: true }
+  - type: input
+    attributes:
+      label: ffmpeg version, for video problems
+      description: The first line of `ffmpeg -version`
+  - type: markdown
+    attributes:
+      value: Project files contain your file names. Remove anything private before attaching one.

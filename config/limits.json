@@ -1,0 +1,13 @@
+{
+  "_source": "Item count, image size and codec limits: Meta's Instagram platform docs (IG User Media reference), checked December 2026. Meta publishes no carousel-specific video duration; 60 s per item is the limit reported for the app, and 3 s is the minimum Meta states for Reels and Stories.",
+  "max_slides": 20,
+  "max_video_seconds": 60,
+  "min_video_seconds": 3,
+  "max_image_bytes": 8000000,
+  "max_video_bytes": 300000000,
+  "video_fps": 30,
+  "video_max_kbps": 25000,
+  "audio_kbps": 128,
+  "audio_hz": 48000,
+  "jpeg_quality": 0.95
+}

@@ -1,0 +1,67 @@
+# Push a tag such as v0.1.0 to build and publish a release.
+name: Release
+on:
+  push: { tags: ["v*"] }
+permissions: { contents: write }
+
+jobs:
+  notices:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install cargo-about --locked --features cli
+      - run: cargo about generate about.hbs -o THIRD_PARTY.html
+      - uses: actions/upload-artifact@v4
+        with: { name: notices, path: THIRD_PARTY.html }
+
+  build:
+    needs: notices
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, name: macos-universal, targets: "aarch64-apple-darwin x86_64-apple-darwin" }
+          - { os: ubuntu-22.04, name: linux-x86_64, targets: x86_64-unknown-linux-gnu }
+          - { os: windows-latest, name: windows-x86_64, targets: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build
+        run: |
+          for t in ${{ matrix.targets }}; do
+            rustup target add "$t"
+            cargo build --release --locked --target "$t"
+          done
+      - uses: actions/download-artifact@v4
+        with: { name: notices }
+      - name: Package
+        run: |
+          dir="openscroll-${GITHUB_REF_NAME}-${{ matrix.name }}"
+          mkdir -p "$dir/fonts"
+          case "$RUNNER_OS" in
+            macOS)
+              lipo -create -output "$dir/openscroll" target/*-apple-darwin/release/openscroll
+              codesign --force --sign - "$dir/openscroll" ;;
+            Windows) cp "target/${{ matrix.targets }}/release/openscroll.exe" "$dir/" ;;
+            *) cp "target/${{ matrix.targets }}/release/openscroll" "$dir/" ;;
+          esac
+          cp README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE THIRD_PARTY.html "$dir/"
+          for f in web/fonts/*/OFL.txt; do cp "$f" "$dir/fonts/$(basename "$(dirname "$f")")-OFL.txt"; done
+          if [ "$RUNNER_OS" = Windows ]; then 7z a "$dir.zip" "$dir"; else tar czf "$dir.tar.gz" "$dir"; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            openscroll-*.tar.gz
+            openscroll-*.zip
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "*-*", merge-multiple: true }
+      - run: gh release create "$GITHUB_REF_NAME" openscroll-*.tar.gz openscroll-*.zip --generate-notes --repo "$GITHUB_REPOSITORY"
+        env: { GH_TOKEN: "${{ github.token }}" }
