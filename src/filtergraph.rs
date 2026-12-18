@@ -13,6 +13,9 @@
 //!        -> over everything below it
 //! ```
 //!
+//! Glass takes everything below it, blurs it, bends it by a map the browser drew
+//! and puts it back in the pane's shape.
+//!
 //! Colour adjustments are a 3D LUT computed by the browser and applied with the
 //! same trilinear interpolation the editor's shader uses.
 //!
@@ -29,6 +32,8 @@ use crate::limits::LIMITS;
 pub struct Slide {
     pub width: u32,
     pub height: u32,
+    /// Columns on both sides that only glass needs. They are cut off at the end.
+    pub margin: u32,
     pub layers: Vec<Layer>,
 }
 
@@ -37,6 +42,21 @@ pub enum Layer {
     /// A full-slide PNG.
     Static(String),
     Clip(Box<Clip>),
+    Glass(Glass),
+}
+
+/// A pane that blurs and bends what lies below it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Glass {
+    /// PNG the size of the region. Red and green are the distance to look
+    /// sideways and down, from 128, and blue is the pane's alpha.
+    pub map: String,
+    pub x: u32,
+    pub y: u32,
+    pub w: u32,
+    pub h: u32,
+    /// Standard deviation in pixels.
+    pub blur: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -112,7 +132,7 @@ pub fn slide_duration(layers: &[Layer]) -> f64 {
         .iter()
         .filter_map(|l| match l {
             Layer::Clip(c) => Some(c.timing.length()),
-            Layer::Static(_) => None,
+            Layer::Static(_) | Layer::Glass(_) => None,
         })
         .fold(0.0, f64::max);
     let seconds = longest.clamp(LIMITS.min_video_seconds, LIMITS.max_video_seconds);
@@ -133,22 +153,34 @@ pub fn plan(slide: &Slide) -> Plan {
     let mut base = String::from("base0");
     for (n, layer) in slide.layers.iter().enumerate() {
         let next = format!("base{}", n + 1);
+        let mut at = (0, 0);
         let top = match layer {
             Layer::Static(file) => {
                 let i = b.image(file);
                 format!("[{i}:v]format=gbrap[top{n}]")
             }
             Layer::Clip(clip) => b.clip(n, clip, slide, duration),
+            Layer::Glass(glass) => {
+                at = (glass.x, glass.y);
+                let top = b.glass(n, glass, &base);
+                base = format!("under{n}");
+                top
+            }
         };
         let _ = write!(
             b.graph,
-            ";\n{top};\n[{base}][top{n}]overlay=0:0:format=gbrp[{next}]"
+            ";\n{top};\n[{base}][top{n}]overlay={}:{}:format=gbrp[{next}]",
+            at.0, at.1
         );
         base = next;
     }
     let _ = write!(
         b.graph,
-        ";\n[{base}]scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_inp,format=yuv420p,{tag}[vout]",
+        ";\n[{base}]{cut}scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_inp,format=yuv420p,{tag}[vout]",
+        cut = match slide.margin {
+            0 => String::new(),
+            m => format!("crop={}:{h}:{m}:0,", w - 2 * m),
+        },
         tag = crate::ffmpeg::TAG_BT709
     );
 
@@ -190,6 +222,25 @@ impl Builder {
 
     fn image(&mut self, file: &str) -> usize {
         self.input(["-i".into(), file.into()])
+    }
+
+    /// Writes the chains for one pane and returns the last one, labelled `[top{n}]`.
+    /// The picture below continues as `[under{n}]`.
+    fn glass(&mut self, n: usize, glass: &Glass, base: &str) -> String {
+        let i = self.image(&glass.map);
+        let Glass { x, y, w, h, blur, .. } = glass;
+        // Planes are in the order green, blue, red.
+        let _ = write!(
+            self.graph,
+            ";\n[{base}]split[under{n}][below{n}]\
+             ;\n[below{n}]crop={w}:{h}:{x}:{y},gblur=sigma={blur:.3}:steps=3[blurred{n}]\
+             ;\n[{i}:v]format=gbrp,split=3[across{n}][down{n}][shape{n}]\
+             ;\n[across{n}]shuffleplanes=2:2:2[dx{n}]\
+             ;\n[down{n}]shuffleplanes=0:0:0[dy{n}]\
+             ;\n[shape{n}]extractplanes=b[pane{n}]\
+             ;\n[blurred{n}][dx{n}][dy{n}]displace=edge=smear[bent{n}]"
+        );
+        format!("[bent{n}][pane{n}]alphamerge,format=gbrap[top{n}]")
     }
 
     /// Writes the chains for one clip and returns the last one, labelled `[top{n}]`.
@@ -455,6 +506,7 @@ mod tests {
         Slide {
             width: 1080,
             height: 1350,
+            margin: 0,
             layers,
         }
     }
@@ -533,6 +585,26 @@ mod tests {
                 Layer::Clip(Box::new(fancy)),
             ])),
         );
+    }
+
+    #[test]
+    fn snapshot_glass() {
+        let mut s = slide(vec![
+            Layer::Static("s0.png".into()),
+            Layer::Clip(Box::new(clip())),
+            Layer::Glass(Glass {
+                map: "glass2.png".into(),
+                x: 40,
+                y: 300,
+                w: 600,
+                h: 200,
+                blur: 6.0,
+            }),
+            Layer::Static("s3.png".into()),
+        ]);
+        s.width += 160;
+        s.margin = 80;
+        snapshot("glass", &plan(&s));
     }
 
     #[test]

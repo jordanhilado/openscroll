@@ -7,6 +7,7 @@
 //   image(path, width)  something drawable for a sticker
 //   placeholders        draw empty frames (editor only)
 
+import { drawGlass, drawGlassLight, glassMargin, hasGlass, panesOf } from './glass.js';
 import { blurredSurface, emojiSurface, grainTile, makeCanvas } from './media.js';
 import { heightOf, stripWidth, W } from './model.js';
 import { bounds, center, frameBoxes, overlaps, paintMargin, placePicture, rad } from './geometry.js';
@@ -20,9 +21,10 @@ export const isVideo = (el) => el.type === 'media' && el.kind === 'video' && !!e
 /**
  * Draws the strip. `view` is { x, y, scale }: the strip point at the canvas
  * origin and device pixels per strip pixel. `from`/`to` limit which elements
- * are drawn, and `background: false` leaves the backdrop transparent.
+ * are drawn, and `background: false` leaves the backdrop transparent. Without
+ * `glass`, panes show only their own colour and light.
  */
-export function drawStrip(ctx, project, env, view, { from = 0, to = Infinity, background = true } = {}) {
+export function drawStrip(ctx, project, env, view, { from = 0, to = Infinity, background = true, glass = true } = {}) {
   const { width, height } = ctx.canvas;
   const area = { x: view.x, y: view.y, w: width / view.scale, h: height / view.scale };
   ctx.save();
@@ -33,9 +35,27 @@ export function drawStrip(ctx, project, env, view, { from = 0, to = Infinity, ba
   ctx.clip();
   if (background) drawBackgrounds(ctx, project, env, area);
   project.elements.slice(from, to).forEach((el) => {
-    if (!el.hidden && isVisible(el, area)) drawElement(ctx, el, env, view.scale);
+    if (el.hidden || !isVisible(el, area)) return;
+    if (glass && hasGlass(el)) drawGlass(ctx, project, el);
+    drawElement(ctx, el, env, view.scale, project);
   });
   ctx.restore();
+}
+
+let wide;
+/** Draws slide `i` so that it fills the canvas. */
+export function drawSlide(ctx, project, env, i, scale) {
+  const margin = glassMargin(project, i);
+  if (!margin) {
+    drawStrip(ctx, project, env, { x: i * W, y: 0, scale });
+    return;
+  }
+  // Glass at the edge also shows a bit of the next slide.
+  const m = Math.ceil(margin * scale);
+  wide ??= makeCanvas(1, 1).getContext('2d');
+  Object.assign(wide.canvas, { width: ctx.canvas.width + 2 * m, height: ctx.canvas.height });
+  drawStrip(wide, project, env, { x: i * W - m / scale, y: 0, scale });
+  ctx.drawImage(wide.canvas, -m, 0);
 }
 
 export function isVisible(el, area) {
@@ -103,19 +123,20 @@ function inAxes(ctx, el, draw) {
   ctx.restore();
 }
 
-export function drawElement(ctx, el, env, scale) {
+function drawElement(ctx, el, env, scale, project) {
+  const strip = ctx.getTransform();
   if (el.type === 'media' && !el.src && !env.placeholders) return;
   if (el.type === 'media') drawShadowOf(ctx, el, env, scale);
   if (el.opacity >= 1 || el.type === 'sticker') {
     ctx.globalAlpha = el.opacity;
-    inAxes(ctx, el, () => drawBody(ctx, el, env, scale));
+    inAxes(ctx, el, () => drawBody(ctx, el, env, scale, project, strip));
     ctx.globalAlpha = 1;
     return;
   }
   // See-through elements are flattened first, so that their parts don't show
   // through each other.
   const layer = borrowLayer(ctx);
-  inAxes(layer, el, () => drawBody(layer, el, env, scale));
+  inAxes(layer, el, () => drawBody(layer, el, env, scale, project, strip));
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = el.opacity;
@@ -138,11 +159,11 @@ function borrowLayer(ctx) {
   return spare;
 }
 
-function drawBody(ctx, el, env, scale) {
+function drawBody(ctx, el, env, scale, project, strip) {
   if (el.type === 'media') drawMedia(ctx, el, env, scale);
   else if (el.type === 'sticker') drawSticker(ctx, el, env, scale);
   else if (el.type === 'shape') drawShape(ctx, el, scale);
-  else drawText(ctx, el, scale);
+  else drawText(ctx, el, scale, project, strip);
 }
 
 function setShadow(ctx, shadow, scale) {
@@ -371,25 +392,29 @@ function drawShape(ctx, el, scale) {
 
 // -------------------------------------------------------------------- text
 
-function drawText(ctx, el, scale) {
+function drawText(ctx, el, scale, project, strip) {
   const l = layout(el);
   ctx.textRendering = 'geometricPrecision';
   ctx.textBaseline = 'alphabetic';
   ctx.lineJoin = 'round';
   ctx.translate(-el.w / 2, -el.h / 2);
 
-  const backdrop = el.bg && textBackground(el, l);
-  if (backdrop) {
+  const glass = hasGlass(el);
+  const backdrop = el.bg && !glass && textBackground(el, l);
+  if (glass) {
+    if (el.shadow) drawGlassShadow(ctx, el, scale, panesOf(el, l));
+    drawGlassLight(ctx, project, el, strip);
+  } else if (backdrop) {
     ctx.fillStyle = el.bg.color;
     if (el.shadow) shadowOnly(ctx, el.shadow, scale, () => ctx.fill(backdrop));
     ctx.fill(backdrop);
   } else if (el.shadow) {
-    shadowOnly(ctx, el.shadow, scale, () => drawGlyphs(ctx, l));
+    shadowOnly(ctx, el.shadow, scale, () => drawGlyphs(ctx, l, scale));
   }
-  drawGlyphs(ctx, l);
+  drawGlyphs(ctx, l, scale);
 }
 
-function drawGlyphs(ctx, l) {
+function drawGlyphs(ctx, l, scale) {
   const each = (paint) => {
     for (const line of l.lines) {
       for (const p of line.pieces) {
@@ -404,13 +429,81 @@ function drawGlyphs(ctx, l) {
   each((s, t, x, y) => {
     if (!s.strokeWidth) return;
     ctx.strokeStyle = s.strokeColor;
-    ctx.lineWidth = s.strokeWidth * 2;
+    ctx.lineWidth = s.strokeWidth * 2 + Math.max(0, extra(s));
     ctx.strokeText(t, x, y);
   });
   each((s, t, x, y) => {
+    if (s.thickness) return;
     ctx.fillStyle = s.color;
     ctx.fillText(t, x, y);
   });
+  if (l.lines.some((line) => line.pieces.some((p) => p.style.thickness))) drawAdjusted(ctx, l, scale, each);
+}
+
+/** How much thicker strokes get, in strip pixels. `thickness` is a percentage of the size. */
+const extra = (s) => ((s.thickness ?? 0) / 100) * s.size;
+
+let adjusted;
+/**
+ * Letters with a changed thickness: a line along their edge adds to them or is
+ * cut out of them. That takes a layer of its own, the size of the text.
+ */
+function drawAdjusted(ctx, l, scale, each) {
+  const sizes = l.lines.flatMap((line) => line.pieces.map((p) => p.style.size));
+  const pad = Math.max(...sizes) * 0.5;
+  const [w, h] = [l.w + 2 * pad, l.h + 2 * pad];
+  const k = Math.min(scale, 8192 / w, 8192 / h);
+  // Upright text keeps to the pixels of the target, which leaves it sharp.
+  const m = ctx.getTransform();
+  const level = k === scale && !m.b && !m.c;
+  const part = (v) => (level ? v - Math.floor(v) : 0);
+  const [dx, dy] = [part(m.e - pad * k), part(m.f - pad * k)];
+
+  adjusted ??= makeCanvas(1, 1).getContext('2d');
+  const layer = adjusted;
+  // Setting the size also clears it.
+  layer.canvas.width = Math.ceil(w * k) + 1;
+  layer.canvas.height = Math.ceil(h * k) + 1;
+  layer.setTransform(k, 0, 0, k, pad * k + dx, pad * k + dy);
+  layer.textRendering = 'geometricPrecision';
+  layer.textBaseline = 'alphabetic';
+  layer.lineJoin = 'miter';
+  layer.miterLimit = 3;
+  each((s, t, x, y) => {
+    if (!s.thickness) return;
+    layer.font = ctx.font;
+    layer.fillStyle = s.color;
+    layer.fillText(t, x, y);
+    if (s.thickness < 0) return;
+    layer.strokeStyle = s.color;
+    layer.lineWidth = extra(s);
+    layer.strokeText(t, x, y);
+  });
+  layer.globalCompositeOperation = 'destination-out';
+  each((s, t, x, y) => {
+    if (!(s.thickness < 0)) return;
+    layer.font = ctx.font;
+    layer.strokeStyle = '#000';
+    layer.lineWidth = -extra(s);
+    layer.strokeText(t, x, y);
+  });
+  ctx.drawImage(layer.canvas, -pad - dx / k, -pad - dy / k, layer.canvas.width / k, layer.canvas.height / k);
+}
+
+/** Around the panes only, as they would show it through. */
+function drawGlassShadow(ctx, el, scale, panes) {
+  const far = 1e5;
+  const shape = new Path2D();
+  ctx.save();
+  for (const b of panes) {
+    roundRect(shape, b, b.r);
+    const around = new Path2D();
+    around.rect(-far, -far, 2 * far, 2 * far);
+    roundRect(around, b, b.r);
+    ctx.clip(around, 'evenodd');
+  }
+  shadowOnly(ctx, el.shadow, scale, () => ctx.fill(shape));
+  ctx.restore();
 }
 
 function textBackground(el, l) {

@@ -1,0 +1,30 @@
+duration: 4.0000
+
+-i s0.png -ss 1.0000 -t 4.0000 -protocol_whitelist file,pipe,data -i /media/run.mov -i mask1.png -i glass2.png -i s3.png
+
+color=c=black:s=1240x1350:r=30:d=4.0000,format=gbrp[base0];
+[0:v]format=gbrap[top0];
+[base0][top0]overlay=0:0:format=gbrp[base1];
+[1:v:0]setpts=(PTS-STARTPTS)/1.0000,fps=30,crop=1080:1360:0:280,scale=1080:1360:flags=bicubic+accurate_rnd+full_chroma_int:in_color_matrix=bt709,setsar=1,format=gbrp,trim=end_frame=120,setpts=PTS-STARTPTS[v1_0];
+[v1_0]null,tpad=stop_mode=clone:stop_duration=4.0000,trim=duration=4.0000[clip1];
+color=c=black:s=1240x1350:r=30:d=4.0000,format=gbrp[bg1];
+[bg1][clip1]overlay=0:-5:format=gbrp[placed1];
+[2:v]format=rgba,alphaextract[mask1];
+[1:1]asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=1.000,apad=whole_dur=4.0000,atrim=duration=4.0000,apad=whole_dur=4.0000[a1];
+[placed1][mask1]alphamerge,format=gbrap[top1];
+[base1][top1]overlay=0:0:format=gbrp[base2];
+[base2]split[under2][below2];
+[below2]crop=600:200:40:300,gblur=sigma=6.000:steps=3[blurred2];
+[3:v]format=gbrp,split=3[across2][down2][shape2];
+[across2]shuffleplanes=2:2:2[dx2];
+[down2]shuffleplanes=0:0:0[dy2];
+[shape2]extractplanes=b[pane2];
+[blurred2][dx2][dy2]displace=edge=smear[bent2];
+[bent2][pane2]alphamerge,format=gbrap[top2];
+[under2][top2]overlay=40:300:format=gbrp[base3];
+[4:v]format=gbrap[top3];
+[base3][top3]overlay=0:0:format=gbrp[base4];
+[base4]crop=1080:1350:80:0,scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_inp,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709[vout];
+[a1]amix=inputs=1:normalize=0:duration=longest,alimiter=limit=0.97:level=0,atrim=duration=4.0000[aout]
+
+-map [vout] -map [aout] -c:a aac -ac 2 -b:a 128k -ar 48000

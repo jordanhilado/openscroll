@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 import { library, makeCanvas } from './media.js';
 import { deleteSlide, duplicateSlide, heightOf, moveSlide, W } from './model.js';
 import { liveEnv } from './playback.js';
-import { drawStrip } from './render.js';
+import { drawSlide } from './render.js';
 import { edit, on, store } from './store.js';
 import { h, iconButton, menu, toast } from './ui.js';
 
@@ -56,7 +56,7 @@ function render() {
     const [w, ht] = [Math.round(W * scale), Math.round(H * scale)];
     if (c.width !== w || c.height !== ht) Object.assign(c, { width: w, height: ht });
     c.style.width = `${(HEIGHT * W) / H}px`;
-    drawStrip(c.getContext('2d'), project, env, { x: i * W, y: 0, scale });
+    drawSlide(c.getContext('2d'), project, env, i, scale);
   }
   markCurrent();
 }

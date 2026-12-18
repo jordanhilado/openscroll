@@ -12,6 +12,7 @@ import { clamp } from './geometry.js';
 import { icon } from './icons.js';
 import { textStyleFrom } from './layouts.js';
 import { adjustedSurface, library, makeCanvas, previewSurface } from './media.js';
+import { newGlass } from './glass.js';
 import { heightOf, nameOf, newCrop, newTextBackground, softShadow } from './model.js';
 import { currentTime, isPlaying, play, refresh, scrub, stop } from './playback.js';
 import { fitTextBox } from './richtext.js';
@@ -480,6 +481,7 @@ function textSections(els) {
     section('Text', font,
       h('div.row', {}, loadSystem, button('Add font file…', () => picker.click()), picker),
       use(select({ label: 'Weight', options: WEIGHTS, get: () => String(t('weight').get() ?? ''), set: (v) => tNow('weight', Number).set(v) })),
+      use(slider({ label: 'Thickness', min: -6, max: 12, step: 0.25, reset: 0, ...t('thickness') })),
       use(slider({ label: 'Size', min: 12, max: 500, ...t('size'), set: (v) => applyTextStyle({ size: clamp(v, 4, 2000) }) })),
       use(color({ label: 'Color', ...t('color') })),
       use(segmented({ label: 'Align', options: [['left', icon('textLeft'), 'Left'], ['center', icon('textCenter'), 'Centre'], ['right', icon('textRight'), 'Right']], ...now(box((e) => e.align, (e, v) => { e.align = v; })) })),
@@ -492,8 +494,18 @@ function textSections(els) {
       use(slider({ label: 'Outline', min: 0, max: 30, step: 0.5, reset: 0, ...t('strokeWidth') })),
       use(color({ label: 'Color', ...t('strokeColor') })),
       use(segmented({ label: 'Behind', options: [['none', 'None'], ['lines', 'Lines'], ['box', 'Box']], ...now(box((e) => e.bg?.mode ?? 'none', (e, v) => { e.bg = v === 'none' ? null : { ...newTextBackground(), ...e.bg, mode: v }; })) })),
+      use(toggle({ label: 'Liquid glass', ...now(box((e) => !!e.bg?.glass, (e, v) => {
+        // Switching it off again brings back what was behind the text before.
+        if (v) e.bg = { ...(e.bg ?? { ...newTextBackground(), mode: 'box', padX: 44, padY: 28, radius: 60 }), glass: { ...newGlass(), alone: !e.bg } };
+        else if (e.bg?.glass?.alone) e.bg = null;
+        else delete e.bg?.glass;
+      })) })),
+      mode !== 'none' && els.every((e) => e.bg?.glass) && h('div.sub', {},
+        ...[['Blur', 'blur', 40], ['Bend', 'bend', 120], ['Tint', 'tint', 100]].map(([label, key, max]) =>
+          use(slider({ label, min: 0, max, ...bind((e) => e.bg?.glass, (e) => e.bg.glass[key], (e, v) => { e.bg.glass[key] = Math.min(max, Math.max(0, v)); }) }))),
+        use(color({ label: 'Tint color', ...bind((e) => e.bg?.glass, (e) => e.bg.glass.color, (e, v) => { e.bg.glass.color = v; }) }))),
       mode !== 'none' && els.every((e) => e.bg) && h('div.sub', {},
-        use(color({ label: 'Color', ...bind((e) => e.bg, (e) => e.bg.color, (e, v) => { e.bg.color = v; }) })),
+        !els.some((e) => e.bg.glass) && use(color({ label: 'Color', ...bind((e) => e.bg, (e) => e.bg.color, (e, v) => { e.bg.color = v; }) })),
         ...[['Sides', 'padX', 120], ['Top', 'padY', 80], ['Corners', 'radius', 120]].map(([label, key, max]) =>
           use(slider({ label, min: 0, max, ...bind((e) => e.bg, (e) => e.bg[key], (e, v) => { e.bg[key] = Math.max(0, v); }) }))))),
     section(null, button('Save as text style…', async () => {

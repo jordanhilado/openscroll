@@ -39,6 +39,7 @@ assets! {
     "js/export.js": JS,
     "js/fonts.js": JS,
     "js/geometry.js": JS,
+    "js/glass.js": JS,
     "js/icons.js": JS,
     "js/inspector.js": JS,
     "js/layouts.js": JS,
@@ -58,6 +59,12 @@ assets! {
     "fonts/anton/Anton-Regular.ttf": TTF,
     "fonts/instrument-serif/InstrumentSerif-Regular.ttf": TTF,
     "fonts/instrument-serif/InstrumentSerif-Italic.ttf": TTF,
+    "fonts/dseg7-modern/DSEG7Modern-Light.ttf": TTF,
+    "fonts/dseg7-modern/DSEG7Modern-LightItalic.ttf": TTF,
+    "fonts/dseg7-modern/DSEG7Modern-Regular.ttf": TTF,
+    "fonts/dseg7-modern/DSEG7Modern-Italic.ttf": TTF,
+    "fonts/dseg7-modern/DSEG7Modern-Bold.ttf": TTF,
+    "fonts/dseg7-modern/DSEG7Modern-BoldItalic.ttf": TTF,
 }
 
 #[cfg(test)]

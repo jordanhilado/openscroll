@@ -20,8 +20,8 @@ for Instagram's buttons and the profile-grid crop.
 colour adjustments that look the same in the editor and the export. Trim, speed, loop, volume and poster frame
 for clips. A clip can span several slides and stays in sync.
 
-**Text.** Typed straight on the canvas, with a style for every letter: font, size, weight, colour. Outlines,
-shadows and highlight pills. Three open fonts are included, and your installed fonts or any `.ttf`/`.otf` work too.
+**Text.** Typed straight on the canvas, with a style for every letter: font, size, weight, thickness, colour. Outlines,
+shadows, highlight pills and liquid glass. Four open fonts are included, one of them for race-clock times, and your installed fonts or any `.ttf`/`.otf` work too.
 
 **The rest.** Stickers from transparent PNGs and emoji, shapes and fades, layouts and panoramas, your own
 templates and text styles, layers, groups, snapping, undo, autosave.

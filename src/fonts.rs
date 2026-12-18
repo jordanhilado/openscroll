@@ -72,6 +72,8 @@ mod tests {
     fn reads_family_names() {
         let anton = include_bytes!("../web/fonts/anton/Anton-Regular.ttf");
         assert_eq!(describe(anton, "a.ttf".into()).unwrap().family, "Anton");
+        let clock = include_bytes!("../web/fonts/dseg7-modern/DSEG7Modern-Bold.ttf");
+        assert_eq!(describe(clock, "c.ttf".into()).unwrap().family, "DSEG7 Modern");
         assert!(describe(b"nope", "b.ttf".into()).is_none());
     }
 }

@@ -293,12 +293,15 @@ function insertTemplate(t) {
 
 // -------------------------------------------------------------------- text
 
+/** Presets that are for numbers show one next to their name. */
+const SAMPLES = { 'Stat block': '42.2', 'Race clock': '3:29:45' };
+
 function textTab(panel) {
   textStyles = h('div.list');
   panel.append(h('div.scroll', {},
     h('h3', {}, 'Add text'),
     h('div.presets', {}, TEXT_PRESETS.map((p, i) =>
-      h(`button.preset.preset-${i}`, { type: 'button', onclick: () => insertLayout(p.build) }, p.label === 'Stat block' ? [h('b', {}, '42.2'), h('span', {}, 'Stat block')] : h('span', {}, p.label)))),
+      h(`button.preset.preset-${i}`, { type: 'button', onclick: () => insertLayout(p.build) }, SAMPLES[p.label] ? [h('b', {}, SAMPLES[p.label]), h('span', {}, p.label)] : h('span', {}, p.label)))),
     h('p.hint', {}, 'Double-click text on the canvas to type. Select a word to style just that word.'),
     h('h3', {}, 'Your text styles'),
     textStyles));

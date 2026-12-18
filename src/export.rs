@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 
 use crate::{
-    filtergraph::{self, Clip, Layer, Placement, Slide, Timing},
+    filtergraph::{self, Clip, Glass, Layer, Placement, Slide, Timing},
     limits::LIMITS,
     paths::{safe_name, EXPORT_DIR},
     App,
@@ -55,6 +55,8 @@ pub struct Progress {
 pub struct VideoSlide {
     pub width: u32,
     pub height: u32,
+    #[serde(default)]
+    pub margin: u32,
     pub layers: Vec<LayerSpec>,
 }
 
@@ -63,6 +65,7 @@ pub struct VideoSlide {
 pub enum LayerSpec {
     Static { file: String },
     Video(ClipSpec),
+    Glass(Glass),
 }
 
 #[derive(Debug, Deserialize)]
@@ -217,10 +220,23 @@ impl Job {
             (2..=4096).contains(&spec.width) && (2..=4096).contains(&spec.height),
             "bad slide size"
         );
+        ensure!(spec.margin < spec.width / 2, "bad margin");
         let mut layers = Vec::new();
         for layer in spec.layers {
             layers.push(match layer {
                 LayerSpec::Static { file: f } => Layer::Static(file(f)?),
+                LayerSpec::Glass(mut g) => {
+                    let fits = |at: u32, size: u32, max: u32| {
+                        size > 0 && at.checked_add(size).is_some_and(|end| end <= max)
+                    };
+                    ensure!(
+                        fits(g.x, g.w, spec.width) && fits(g.y, g.h, spec.height),
+                        "bad glass"
+                    );
+                    ensure!((0.0..=1000.0).contains(&g.blur), "bad blur");
+                    g.map = file(g.map)?;
+                    Layer::Glass(g)
+                }
                 LayerSpec::Video(c) => {
                     let item = app.library.get(&c.path).context("a video is missing")?;
                     let info = app.library.video_info(&item).context("a video is unreadable")?;
@@ -249,6 +265,7 @@ impl Job {
         let plan = filtergraph::plan(&Slide {
             width: spec.width,
             height: spec.height,
+            margin: spec.margin,
             layers,
         });
         let out = self.work.join(format!("{slide:02}.mp4"));

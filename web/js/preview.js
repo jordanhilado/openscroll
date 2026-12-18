@@ -6,7 +6,7 @@ import { heightOf, W } from './model.js';
 import { bounds, overlaps } from './geometry.js';
 import { library } from './media.js';
 import { liveEnv, play, stop, tick } from './playback.js';
-import { drawStrip, isVideo } from './render.js';
+import { drawSlide, isVideo } from './render.js';
 import { store } from './store.js';
 import { h, iconButton } from './ui.js';
 
@@ -68,7 +68,7 @@ export function openPreview(first = 0) {
       dirty = false;
       const left = scroller.scrollLeft / width;
       canvases.forEach((c, i) => {
-        if (Math.abs(i - left) < 1.6) drawStrip(c.getContext('2d'), project, env, { x: i * W, y: 0, scale });
+        if (Math.abs(i - left) < 1.6) drawSlide(c.getContext('2d'), project, env, i, scale);
       });
     }
     requestAnimationFrame(frame);

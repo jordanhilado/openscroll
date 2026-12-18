@@ -4,7 +4,7 @@
 import { api } from './api.js';
 import { forgetMeasurements } from './richtext.js';
 
-export const BUNDLED = ['Inter', 'Anton', 'Instrument Serif'];
+export const BUNDLED = ['Inter', 'Anton', 'Instrument Serif', 'DSEG7 Modern'];
 export const fonts = { user: [], system: null };
 
 let onChange = () => {};
@@ -18,7 +18,7 @@ function changed() {
 export async function loadFonts() {
   document.fonts.addEventListener('loadingdone', changed);
   await Promise.all([
-    ...['400 20px Inter', 'italic 400 20px Inter', '20px Anton', '20px "Instrument Serif"', 'italic 20px "Instrument Serif"']
+    ...['400 20px Inter', 'italic 400 20px Inter', '20px Anton', '20px "Instrument Serif"', 'italic 20px "Instrument Serif"', ...['300', '400', '700'].flatMap((w) => [`${w} 20px "DSEG7 Modern"`, `italic ${w} 20px "DSEG7 Modern"`])]
       .map((f) => document.fonts.load(f)),
     loadUserFonts().catch(() => {}),
   ]);

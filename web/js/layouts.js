@@ -48,6 +48,7 @@ export const TEXT_PRESETS = [
     ];
   }],
   ['Pill', () => [text({ x: 90, y: 120 }, 'Highlighted', { size: 44, weight: 650, color: '#111111' }, { bg: { mode: 'lines', color: '#ffffff', padX: 30, padY: 14, radius: 60 } })]],
+  ['Race clock', (H) => [text({ x: 60, y: H - 270 }, '3:29:45', { font: 'DSEG7 Modern', size: 200, weight: 700, italic: true, color: '#ff7429' }, { leading: 1 })]],
 ].map(([label, build]) => ({ label, build }));
 
 export const SHAPES = [

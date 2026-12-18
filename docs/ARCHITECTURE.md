@@ -31,6 +31,7 @@ Plain ES modules, no build step. A new file must be listed in `src/assets.rs`; a
 | `color.js` | Looks and adjustments as 3D lookup tables |
 | `media.js` | The library, decoded images, colour, blur and grain |
 | `render.js` | Draws any part of the strip on any canvas |
+| `glass.js` | Liquid glass behind text: a shader, and the same bending as a map for ffmpeg |
 | `playback.js` | Plays clips and hands their frames to the renderer |
 | `store.js` | The open project, selection, undo, autosave |
 | `canvas.js`, `textedit.js` | Pointer and typing on the canvas |
@@ -62,6 +63,10 @@ A slide with clips is exported as layers, from the bottom up:
 2. The clip. ffmpeg trims, crops, scales, flips, rotates and applies the lookup table, puts the effects PNG
    (vignette, grain, border) on top, and cuts it out with the mask PNG (shape × opacity).
 3. Everything between this clip and the next, as a transparent PNG, and so on.
+
+Glass above a clip is a layer of its own. ffmpeg crops the picture below it, blurs it, bends it with `displace` and a
+map from the browser, and puts it back in the pane's shape. Glass near a slide's edge looks at the next slide too, so
+such slides are drawn with a margin that is cut off at the end.
 
 Clips that span slides are placed with the same rounding on each, so they line up. All clips on a slide start
 together. The slide lasts as long as its longest clip; shorter ones loop or hold their last frame.

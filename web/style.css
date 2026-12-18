@@ -4,6 +4,12 @@
 @font-face { font-family: Anton; src: url(/fonts/anton/Anton-Regular.ttf); }
 @font-face { font-family: "Instrument Serif"; src: url(/fonts/instrument-serif/InstrumentSerif-Regular.ttf); }
 @font-face { font-family: "Instrument Serif"; src: url(/fonts/instrument-serif/InstrumentSerif-Italic.ttf); font-style: italic; }
+@font-face { font-family: "DSEG7 Modern"; src: url(/fonts/dseg7-modern/DSEG7Modern-Light.ttf); font-weight: 300; }
+@font-face { font-family: "DSEG7 Modern"; src: url(/fonts/dseg7-modern/DSEG7Modern-LightItalic.ttf); font-weight: 300; font-style: italic; }
+@font-face { font-family: "DSEG7 Modern"; src: url(/fonts/dseg7-modern/DSEG7Modern-Regular.ttf); font-weight: 400; }
+@font-face { font-family: "DSEG7 Modern"; src: url(/fonts/dseg7-modern/DSEG7Modern-Italic.ttf); font-weight: 400; font-style: italic; }
+@font-face { font-family: "DSEG7 Modern"; src: url(/fonts/dseg7-modern/DSEG7Modern-Bold.ttf); font-weight: 700; }
+@font-face { font-family: "DSEG7 Modern"; src: url(/fonts/dseg7-modern/DSEG7Modern-BoldItalic.ttf); font-weight: 700; font-style: italic; }
 
 :root {
   --stage: #101112;
@@ -135,6 +141,7 @@ input::placeholder { color: #8b9097; }
 .preset-2 { font: 23px/1.2 "Instrument Serif"; }
 .preset-3 b { font: 28px/1.1 Anton; }
 .preset-4 span { background: #fff; color: #111; border-radius: 99px; padding: 5px 14px; font-weight: 650; }
+.preset-5 b { font: italic 700 24px/1.2 "DSEG7 Modern"; color: #ff7429; }
 .shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .shape { display: grid; justify-items: center; gap: 8px; padding: 14px 4px 10px; border-radius: var(--radius); background: var(--raised); font-size: 12px; }
 .shape:hover { background: var(--raised-hover); }

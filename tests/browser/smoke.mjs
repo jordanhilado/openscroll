@@ -186,6 +186,21 @@ try {
     assert.equal((await project()).elements[0].auto, true);
   });
 
+  await test('thickness', async () => {
+    // Share of painted pixels per thickness, for a font with one weight.
+    const ink = await page.eval(async () => {
+      const [{ drawStrip }, m, { fitTextBox }] = await Promise.all(['render', 'model', 'richtext'].map((f) => import(`/js/${f}.js`)));
+      return [-2, 0, 2].map((thickness) => {
+        const el = m.text({ x: 100, y: 100 }, '3:29', { font: 'Anton', size: 300, weight: 400, color: '#ff0000', thickness });
+        fitTextBox?.(el);
+        const ctx = Object.assign(document.createElement('canvas'), { width: 1080, height: 600 }).getContext('2d');
+        drawStrip(ctx, { ...window.openscroll.store.project, elements: [el] }, {}, { x: 0, y: 0, scale: 1 }, { background: false });
+        return ctx.getImageData(0, 0, 1080, 600).data.reduce((sum, v, i) => sum + (i % 4 === 3 ? v : 0), 0);
+      });
+    });
+    assert.ok(ink[0] > 0 && ink[0] < ink[1] * 0.97 && ink[2] > ink[1] * 1.03, ink.join(' '));
+  });
+
   await test('copy and paste', async () => {
     const o = await page.eval(() => {
       const { commands, store } = window.openscroll;
@@ -343,12 +358,20 @@ try {
       { box: { x: 200, y: 200, w: 700, h: 900 }, rot: 12, mask: 'rounded', radius: 80, opacity: 0.8, crop: { zoom: 1.2, x: 0.5, y: 0.5, rot: 5, flipX: false, flipY: false } },
       { box: { x: 150, y: 250, w: 800, h: 800 }, mask: 'circle', adjust: { preset: 'golden', amount: 100, vignette: 60, contrast: 20 }, border: { width: 20, color: '#ffffff' }, shadow: { color: '#000000', opacity: 0.6, blur: 60, x: 0, y: 30 } },
       { box: { x: 250, y: 150, w: 600, h: 900 }, rot: -7, mask: 'polaroid' },
+      { box: { x: 0, y: 0, w: 1080, h: 1350 }, glass: true },
+      { box: { x: 400, y: 0, w: 1500, h: 1350 }, glass: true },
     ];
-    for (const [n, look] of looks.entries()) {
+    const pane = (mode, blur) => ({ mode, color: '#111111', padX: 50, padY: 30, radius: 70, glass: { blur, bend: 60, tint: 12, color: '#ffffff' } });
+    const glassy = [
+      { make: 'text', box: { x: 820, y: 200, w: 10 }, arg: 'over the edge', style: { size: 110, color: '#ffffff' }, bg: pane('box', 6), shadow: { color: '#000000', opacity: 0.5, blur: 40, x: 0, y: 20 } },
+      { make: 'text', box: { x: 120, y: 520, w: 10 }, arg: 'two lines\nof glass', style: { size: 110, color: '#ffffff' }, bg: pane('lines', 0), rot: -9, opacity: 0.8 },
+    ];
+    for (const [n, { glass, ...look }] of looks.entries()) {
       const scene = (arg) => [
         { make: 'media', box: { x: 0, y: 0, w: 1620, h: 1350 }, arg: 'Photos/fog.jpg' },
         { make: 'media', arg, ...look },
         { make: 'text', box: { x: 80, y: 1000, w: 10 }, arg: 'on top', style: { size: 200, color: '#ffffff' } },
+        ...(glass ? glassy : []),
       ];
       const clear = () => page.eval(() => window.openscroll.edit((p) => { p.elements = []; }));
       await clear();

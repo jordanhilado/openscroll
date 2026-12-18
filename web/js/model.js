@@ -78,7 +78,7 @@ export const shape = (box, kind, fill) => ({
 
 export const TEXT_STYLE = {
   font: 'Inter', size: 64, weight: 600, italic: false, color: '#111111',
-  spacing: 0, upper: false, strokeWidth: 0, strokeColor: '#000000',
+  spacing: 0, upper: false, thickness: 0, strokeWidth: 0, strokeColor: '#000000',
 };
 
 export const text = (box, string, style = {}, extra = {}) => ({

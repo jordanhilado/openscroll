@@ -7,11 +7,12 @@
 
 import { api, mediaUrl } from './api.js';
 import { cubeFile, lutKey } from './color.js';
+import { glassMap, glassMargin, hasGlass } from './glass.js';
 import { bounds, overlaps, toWorld, visibleSource } from './geometry.js';
 import { applyLut, blurredSurface, library, loadImage, makeCanvas, Surface, SurfaceCache } from './media.js';
 import { heightOf, nameOf, W } from './model.js';
 import { stop } from './playback.js';
-import { drawEffectsLayer, drawMaskLayer, drawShadowOf, drawStrip, hasEffects, isVideo, isVisible, mediaGeometry } from './render.js';
+import { drawEffectsLayer, drawMaskLayer, drawShadowOf, drawSlide, drawStrip, hasEffects, isVideo, isVisible, mediaGeometry } from './render.js';
 import { save, store } from './store.js';
 import { button, dialog, h } from './ui.js';
 
@@ -28,12 +29,22 @@ async function original(item) {
   return originals.get(key);
 }
 
-/** Loads what a slide needs and returns the `env` to draw it with. */
-async function sourcesFor(project, area) {
+/** Loads what slide `i` needs and returns the `env` to draw it with. */
+async function sourcesFor(project, i, margin) {
+  const slide = slideArea(project, i);
+  const area = { ...slide, x: slide.x - margin, w: W + 2 * margin };
   const loaded = new Map();
   for (const el of project.elements) {
-    if (el.hidden || !el.src || isVideo(el) || !isVisible(el, area)) continue;
+    if (el.hidden || !el.src || !isVisible(el, area)) continue;
     const item = library.byPath.get(el.src);
+    if (isVideo(el)) {
+      // A clip on the next slide that only shimmers through glass: a still will do.
+      if (item && !overlaps(bounds(el), slide)) {
+        const img = await loadImage(mediaUrl(item, 'preview'));
+        loaded.set(el.src, new Surface(img, img.naturalWidth, img.naturalHeight));
+      }
+      continue;
+    }
     if (item && !loaded.has(el.src)) loaded.set(el.src, await original(item));
   }
   const backgrounds = [project.background, ...project.slides.map((s) => s.bg)];
@@ -52,6 +63,8 @@ async function sourcesFor(project, area) {
   };
 }
 
+const slideArea = (project, i) => ({ x: i * W, y: 0, w: W, h: heightOf(project) });
+
 const toBlob = (canvas, type, quality) =>
   new Promise((resolve, reject) => {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('The browser ran out of memory while exporting.'))), type, quality);
@@ -65,27 +78,28 @@ const visibleVideos = (project, area) => project.elements
 
 /** Renders slide `i` as a canvas, exactly as it's exported. */
 export async function renderSlide(project, i) {
-  const H = heightOf(project);
-  const env = await sourcesFor(project, { x: i * W, y: 0, w: W, h: H });
+  const env = await sourcesFor(project, i, glassMargin(project, i));
   // Not an opaque context: those get coloured (LCD) edges on text.
-  const canvas = makeCanvas(W, H);
-  drawStrip(canvas.getContext('2d'), project, env, { x: i * W, y: 0, scale: 1 });
+  const canvas = makeCanvas(W, heightOf(project));
+  drawSlide(canvas.getContext('2d'), project, env, i, 1);
   return canvas;
 }
 
 /** The layers and the description of a video slide. `put` receives each file. */
 export async function describeVideoSlide(project, i, put) {
   const H = heightOf(project);
-  const area = { x: i * W, y: 0, w: W, h: H };
-  const env = await sourcesFor(project, area);
-  const videos = visibleVideos(project, area);
+  // Glass at the edge needs a bit of the next slide; the server cuts it off.
+  const margin = glassMargin(project, i);
+  const area = { x: i * W - margin, y: 0, w: W + 2 * margin, h: H };
+  const env = await sourcesFor(project, i, margin);
+  const videos = visibleVideos(project, slideArea(project, i));
   const view = { x: area.x, y: 0, scale: 1 };
   // Not an opaque context: those get coloured (LCD) edges on text.
-  const canvas = makeCanvas(W, H);
+  const canvas = makeCanvas(area.w, H);
   const ctx = canvas.getContext('2d');
   const clear = () => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, W, H);
+    ctx.clearRect(0, 0, area.w, H);
   };
   const onStrip = (f) => {
     ctx.save();
@@ -103,13 +117,28 @@ export async function describeVideoSlide(project, i, put) {
     const some = project.elements.slice(from, to).some((el) => !el.hidden && isVisible(el, area));
     if (from > 0 && !some && !video?.shadow) return;
     clear();
-    drawStrip(ctx, project, env, view, { from, to, background: from === 0 });
+    drawStrip(ctx, project, env, view, { from, to, background: from === 0, glass: from === 0 });
     if (video) onStrip(() => drawShadowOf(ctx, video, env, 1));
     layers.push({ type: 'static', file: await send(`still${layers.length}.png`) });
   };
 
+  // Glass over a clip can't be drawn here. ffmpeg bends the picture below it,
+  // and the element's own drawing follows in the next still.
+  const panes = project.elements.map((el, index) => ({ el, index }))
+    .filter(({ el, index }) => hasGlass(el) && index > videos[0].index && isVisible(el, area));
   let from = 0;
-  for (const { el, index } of videos) {
+  for (const { el, index } of [...videos, ...panes].sort((a, b) => a.index - b.index)) {
+    if (hasGlass(el)) {
+      await still(from, index);
+      from = index;
+      const map = glassMap(canvas, project, el, area.x);
+      if (!map) continue;
+      const { picture, ...where } = map;
+      const file = `glass${layers.length}.png`;
+      await put(file, await toBlob(picture, 'image/png'));
+      layers.push({ type: 'glass', map: file, ...where });
+      continue;
+    }
     await still(from, index, el);
     from = index + 1;
     const item = library.byPath.get(el.src);
@@ -142,10 +171,10 @@ export async function describeVideoSlide(project, i, put) {
   }
   // `from` is past the last video here, even when that was the first element.
   await still(Math.max(from, 1), Infinity);
-  return { width: W, height: H, layers };
+  return { width: area.w, height: H, margin, layers };
 }
 
-export const hasVideo = (project, i) => visibleVideos(project, { x: i * W, y: 0, w: W, h: heightOf(project) }).length > 0;
+export const hasVideo = (project, i) => visibleVideos(project, slideArea(project, i)).length > 0;
 
 // ------------------------------------------------------------------ export
 

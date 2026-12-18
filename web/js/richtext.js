@@ -81,6 +81,7 @@ export function scaleText(el, k) {
   el.style.size = round(el.style.size * k);
   for (const r of el.runs) if (r.s?.size) r.s.size = round(r.s.size * k);
   if (el.bg) for (const key of ['padX', 'padY', 'radius']) el.bg[key] = round(el.bg[key] * k);
+  if (el.bg?.glass) for (const key of ['blur', 'bend']) el.bg.glass[key] = round(el.bg.glass[key] * k);
 }
 
 // ------------------------------------------------------------------- layout
