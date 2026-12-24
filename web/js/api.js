@@ -38,6 +38,7 @@ export const api = {
     user: () => request('/api/fonts'),
     system: () => request('/api/fonts/system'),
     add: (file) => request(`/api/fonts?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file }),
+    url: (font) => `/api/fonts/file/${encodeURIComponent(font.file)}`,
   },
   export: {
     start: (project, slides) => request('/api/export', json('POST', { project, slides })),

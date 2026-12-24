@@ -27,3 +27,13 @@ Imported/
 *.png
 *.webp
 !/docs/images/*
+
+# The hosted site, built by site/build.mjs.
+/dist
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example

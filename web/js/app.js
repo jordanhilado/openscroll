@@ -92,7 +92,9 @@ async function projectMenu(anchor) {
     })],
     null,
     ['Delete project…', run(async () => {
-      const yes = await confirmDialog('Delete this project?', `“${store.name}” is removed from the folder. Your photos and videos stay where they are.`, 'Delete project');
+      const yes = await confirmDialog('Delete this project?', status.hosted
+        ? `“${store.name}” is removed from this browser. The files you added stay in the library.`
+        : `“${store.name}” is removed from the folder. Your photos and videos stay where they are.`, 'Delete project');
       if (!yes) return;
       const { name } = store;
       await save();
@@ -175,6 +177,10 @@ function ffmpegNotice() {
     const wanted = !status.ffmpeg && library.items.some((i) => i.kind === 'video');
     notice.hidden = !wanted;
     if (!wanted || notice.childElementCount) return;
+    if (status.noVideo) {
+      notice.append(h('span', {}, status.noVideo));
+      return;
+    }
     notice.append(
       h('span', {}, 'Videos need ffmpeg, which isn’t installed. Run '), h('code', {}, status.ffmpegHint), h('span', {}, ' in a terminal, then '),
       button('Check again', async () => {
