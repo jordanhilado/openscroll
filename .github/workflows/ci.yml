@@ -45,6 +45,14 @@ jobs:
       - run: cargo build --release --locked && cargo build --release --locked --example samples
       - run: node tests/browser/smoke.mjs
 
+  web:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tests/browser/web.mjs
+
   minimum-rust:
     runs-on: ubuntu-latest
     steps:

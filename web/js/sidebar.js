@@ -10,7 +10,7 @@ import { library, pollLibrary, rescan } from './media.js';
 import { emoji, heightOf, insertSlide, nameOf, slideOf, text, W } from './model.js';
 import { fitTextBox } from './richtext.js';
 import { commit, edit, on, select, selected, store } from './store.js';
-import { ask, button, clock, h, iconButton, report, toast } from './ui.js';
+import { ask, button, clock, confirmDialog, h, iconButton, menu, report, toast } from './ui.js';
 
 const TABS = [
   ['media', 'Media', mediaTab], ['layouts', 'Layouts', layoutsTab], ['text', 'Text', textTab],
@@ -94,6 +94,11 @@ function tile(item) {
       draggingSticker = item.alpha;
       if (el.firstChild.tagName === 'IMG') e.dataTransfer.setDragImage(el.firstChild, 40, 40);
     },
+    // Only the hosted build owns its copies, so only there can they be removed.
+    oncontextmenu: api.media && ((e) => {
+      e.preventDefault();
+      menu({ x: e.clientX, y: e.clientY }, [['Remove from library…', () => removeMedia(item).catch(report), { danger: true }]]);
+    }),
   }, item.error
     ? h('span.broken', {}, 'Can’t read')
     : item.ready ? h('img', { src: mediaUrl(item, 'thumb'), loading: 'lazy', decoding: 'async', alt: '' }) : h('span.waiting'),
@@ -101,6 +106,16 @@ function tile(item) {
   el.dataset.path = item.path;
   tiles.set(item.path, { state, el });
   return el;
+}
+
+async function removeMedia(item) {
+  const used = store.project.elements.some((e) => e.src === item.path);
+  const yes = await confirmDialog(`Remove “${item.name}”?`,
+    `The copy in this browser is deleted${used ? ', and this project will show an empty frame where it was' : ''}. The file on your computer isn’t touched.`, 'Remove');
+  if (!yes) return;
+  await api.media.remove(item.path);
+  tiles.delete(item.path);
+  await pollLibrary();
 }
 
 function renderMedia() {
@@ -117,9 +132,16 @@ function renderMedia() {
       h('div.tiles', {}, list.map(tile)))));
   grid.scrollTop = top;
   if (!items.length) {
-    grid.append(h('p.empty', {}, library.items.length
-      ? 'No files match.'
-      : library.busy ? 'Looking for photos and videos…' : 'No photos or videos here yet. Drop some onto the canvas, or add them to the folder.'));
+    const none = api.hosted
+      ? 'No photos or videos yet. Drop some onto the canvas, or press + to add them. They stay in this browser and are never uploaded.'
+      : 'No photos or videos here yet. Drop some onto the canvas, or add them to the folder.';
+    grid.append(h('p.empty', {}, library.items.length ? 'No files match.' : library.busy ? 'Looking for photos and videos…' : none));
+    if (api.samples && !library.items.length && !library.busy) {
+      grid.append(h('p.empty', {}, button('Add sample photos', (e) => {
+        e.currentTarget.disabled = true;
+        api.samples().then(pollLibrary).catch(report);
+      })));
+    }
   }
   mediaStatus.textContent = library.busy && library.pending ? `Preparing ${library.pending} ${library.pending === 1 ? 'file' : 'files'}…` : '';
   markUsed();

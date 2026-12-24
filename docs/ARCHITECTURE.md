@@ -40,6 +40,14 @@ Plain ES modules, no build step. A new file must be listed in `src/assets.rs`; a
 | `preview.js`, `export.js` | Phone preview, export |
 | `app.js` | Start-up, top bar, shortcuts |
 
+## The hosted build, `site/`
+
+The editor reaches the server only through `web/js/api.js`. The hosted build replaces that one file with
+`site/backend/api.js`, which answers the same calls from IndexedDB, and so runs the unchanged editor as a static
+website. A few calls exist only there, and the editor checks for them before using them: `api.hosted`,
+`api.media.remove`, `api.samples` and `api.export.film`, which encodes a video slide in the browser instead of
+sending layers to ffmpeg. [HOSTED.md](HOSTED.md) has the details.
+
 ## The strip
 
 All slides lie side by side on one canvas, in output pixels: slide *n* starts at `x = n × 1080`. Elements have

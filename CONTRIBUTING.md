@@ -29,14 +29,23 @@ cargo build --release && cargo build --release --example samples
 node tests/browser/smoke.mjs              # or: smoke.mjs "part of a test name"
 ```
 
+The hosted build in `site/` has its own test, which needs no Rust. Run it after changing anything in `web/js`
+that talks to `api.js`, because the browser backend in `site/backend` answers the same calls:
+
+```sh
+node tests/browser/web.mjs
+```
+
 If you change the ffmpeg filter graph on purpose, run `UPDATE_SNAPSHOTS=1 cargo test` and review the difference
 in `tests/snapshots`. The browser test compares exported video with the canvas pixel by pixel.
 
 ## Ground rules
 
-- **Local only.** No network requests, no telemetry.
+- **Local only.** No network requests, no telemetry. The hosted build loads its own files and nothing else, and
+  its `_headers` forbid every other connection.
 - **Source media is read-only.** Nothing may change or delete a user's photos and videos.
-- **No frontend dependencies**, and few in Rust. New ones need a licence that `deny.toml` allows.
+- **No frontend dependencies**, and few in Rust. New ones need a licence that `deny.toml` allows. The one
+  exception is Mediabunny in `site/vendor`, which only the hosted build loads, to export video without ffmpeg.
 - **One renderer.** The editor, the preview and the export all draw with `web/js/render.js`.
 - **No personal files.** Don't commit photos, clips or projects. Test media is generated.
 - **Original work.** Don't copy designs, templates or assets from other apps.

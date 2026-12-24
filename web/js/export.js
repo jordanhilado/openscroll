@@ -30,7 +30,7 @@ async function original(item) {
 }
 
 /** Loads what slide `i` needs and returns the `env` to draw it with. */
-async function sourcesFor(project, i, margin) {
+export async function sourcesFor(project, i, margin) {
   const slide = slideArea(project, i);
   const area = { ...slide, x: slide.x - margin, w: W + 2 * margin };
   const loaded = new Map();
@@ -63,7 +63,7 @@ async function sourcesFor(project, i, margin) {
   };
 }
 
-const slideArea = (project, i) => ({ x: i * W, y: 0, w: W, h: heightOf(project) });
+export const slideArea = (project, i) => ({ x: i * W, y: 0, w: W, h: heightOf(project) });
 
 const toBlob = (canvas, type, quality) =>
   new Promise((resolve, reject) => {
@@ -72,7 +72,7 @@ const toBlob = (canvas, type, quality) =>
 
 // ------------------------------------------------------------------ slides
 
-const visibleVideos = (project, area) => project.elements
+export const visibleVideos = (project, area) => project.elements
   .map((el, index) => ({ el, index }))
   .filter(({ el }) => isVideo(el) && !el.hidden && overlaps(bounds(el), area) && library.byPath.get(el.src));
 
@@ -197,6 +197,11 @@ export async function runExport(project, name, { onProgress = () => {}, signal, 
         await api.export.photo(id, i + 1, await toBlob(canvas, 'image/jpeg', limits?.jpeg_quality ?? 0.95), signal);
         continue;
       }
+      // The hosted build has no ffmpeg: there the browser encodes the slide itself.
+      if (api.export.film) {
+        await api.export.film(id, i + 1, project, i, { limits, signal });
+        continue;
+      }
       const spec = await describeVideoSlide(project, i, (file, body) => api.export.layer(id, i + 1, file, body, signal));
       // Encode at most two slides at once; ffmpeg itself uses every core.
       if (encoding.length >= 2) await Promise.race(encoding);
@@ -266,7 +271,11 @@ export function openExport(status) {
       body.replaceChildren(
         h('p', {}, `Saved ${result.files.length} ${result.files.length === 1 ? 'file' : 'files'}, numbered in posting order.`),
         h('p.path', {}, result.folder),
-        h('div.actions', {}, button('Done', () => box.close(), { className: 'button primary' })));
+        // The hosted build has things to add: what was left out, and the download itself.
+        ...(result.notes?.length ? [h('ul.warn', {}, result.notes.map((t) => h('li', {}, t)))] : []),
+        h('div.actions', {},
+          result.download && h('a.button', { href: result.download.url, download: result.download.name }, 'Download again'),
+          button('Done', () => box.close(), { className: 'button primary' })));
     } catch (e) {
       running = false;
       if (abort.signal.aborted) return;
@@ -278,7 +287,9 @@ export function openExport(status) {
   const summary = [films < n && `${n - films} ${n - films === 1 ? 'photo' : 'photos'} (JPEG)`, films && `${films} ${films === 1 ? 'video' : 'videos'} (MP4)`].filter(Boolean).join(' and ');
   body.append(...[
     h('p', {}, `${n} ${n === 1 ? 'slide' : 'slides'} at ${W} × ${heightOf(project)} px: ${summary}.`),
-    blocked && h('div.warn', {}, h('p', {}, 'Video slides need ffmpeg, which isn’t installed. Install it, then try again:'), h('pre', {}, status.ffmpegHint)),
+    blocked && (status.noVideo
+      ? h('div.warn', {}, h('p', {}, status.noVideo))
+      : h('div.warn', {}, h('p', {}, 'Video slides need ffmpeg, which isn’t installed. Install it, then try again:'), h('pre', {}, status.ffmpegHint))),
     list.length > 0 && h('ul.warn', {}, list.map((t) => h('li', {}, t))),
     h('div.actions', {}, button('Cancel', () => box.close()), button('Export', start, { className: 'button primary', disabled: blocked })),
   ].filter(Boolean));

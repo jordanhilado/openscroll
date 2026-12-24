@@ -32,7 +32,7 @@ async function loadUserFonts() {
 }
 
 async function register(font) {
-  const face = new FontFace(font.family, `url("/api/fonts/file/${encodeURIComponent(font.file)}")`, {
+  const face = new FontFace(font.family, `url("${api.fonts.url(font)}")`, {
     weight: String(font.weight), style: font.italic ? 'italic' : 'normal',
   });
   document.fonts.add(await face.load());
